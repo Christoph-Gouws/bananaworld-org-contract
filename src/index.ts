@@ -78,6 +78,7 @@ export {
   findPersonByLogin,
   findActivePersonByEmail,
   listPersons,
+  PersonEmailNotVisibleError,
   LIST_PERSONS_MIN_QUERY,
   LIST_PERSONS_DEFAULT_LIMIT,
   LIST_PERSONS_MAX_LIMIT,

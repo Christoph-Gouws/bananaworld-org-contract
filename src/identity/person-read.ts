@@ -9,12 +9,28 @@
  * an app resolves WHO a person is centrally, and WHAT they may do from its own grants.
  *
  * Server-side: pass any pg connection (Pool, Pool client or a test Client).
+ *
+ * Narrowed logins (v0.11.0, CR-ORG-CONTRACT-005): a role WITHOUT the `org.person.email`
+ * privilege (CR-ORGADMIN-014) no longer fails. Each read asks, on its own connection, whether
+ * its role may read email: if so it runs today's statement unchanged; if not, `email` is null,
+ * the picker searches by name only, and the by-email reads throw {@link PersonEmailNotVisibleError}.
  */
 
 import type { Queryable } from "../queryable";
 import { PAGE_PERSONS_SQL } from "./page-persons-sql";
+import { emailVisible, PersonEmailNotVisibleError } from "./email-visibility";
+import { escapeLike, UUID_RE } from "./person-shared";
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export { PersonEmailNotVisibleError } from "./email-visibility";
+// The directory picker lives in person-picker.ts; re-exported here so this subpath is unchanged.
+export {
+  listPersons,
+  LIST_PERSONS_MIN_QUERY,
+  LIST_PERSONS_DEFAULT_LIMIT,
+  LIST_PERSONS_MAX_LIMIT,
+  type PersonSummary,
+  type ListPersonsOptions,
+} from "./person-picker";
 
 /** A central person's canonical identity (no permissions — OD-003). `authUserId` (v0.3.1,
  *  EPIC-008-M006): the person's ONE estate browser login — the shared Supabase Auth user id
@@ -34,6 +50,17 @@ const SELECT =
   "select id::text as id, full_name, home_legal_entity_id::text as legal_entity_id, " +
   "status, email, auth_user_id::text as auth_user_id from org.person";
 
+/** The same read with `email` withheld, for a role that may not read the column. `null::text`
+ *  keeps the row shape identical to {@link SELECT}. */
+const SELECT_NO_EMAIL =
+  "select id::text as id, full_name, home_legal_entity_id::text as legal_entity_id, " +
+  "status, null::text as email, auth_user_id::text as auth_user_id from org.person";
+
+/** The person SELECT this role may run. Asked per call — never cached (see emailVisible). */
+async function personSelect(db: Queryable): Promise<string> {
+  return (await emailVisible(db)) ? SELECT : SELECT_NO_EMAIL;
+}
+
 function toPerson(row: Record<string, unknown>): CentralPerson {
   return {
     personId: row.id as string,
@@ -48,7 +75,7 @@ function toPerson(row: Record<string, unknown>): CentralPerson {
 /** Resolve by canonical id. A malformed uuid is a clean null (never a DB error). */
 export async function findPersonById(db: Queryable, id: string): Promise<CentralPerson | null> {
   if (!UUID_RE.test(id)) return null;
-  const { rows } = await db.query(`${SELECT} where id = $1`, [id]);
+  const { rows } = await db.query(`${await personSelect(db)} where id = $1`, [id]);
   const row = rows[0];
   return row ? toPerson(row) : null;
 }
@@ -63,7 +90,7 @@ export async function findPersonsByIds(
   const valid = [...new Set(ids.filter((id) => UUID_RE.test(id)))];
   const out = new Map<string, CentralPerson>();
   if (valid.length === 0) return out;
-  const { rows } = await db.query(`${SELECT} where id = any($1::uuid[])`, [valid]);
+  const { rows } = await db.query(`${await personSelect(db)} where id = any($1::uuid[])`, [valid]);
   for (const row of rows) {
     const person = toPerson(row);
     out.set(person.personId, person);
@@ -71,11 +98,14 @@ export async function findPersonsByIds(
   return out;
 }
 
-/** Resolve by email login (case-folded — emails are stored lowercase, DB-CON-006). */
+/** Resolve by email login (case-folded — emails are stored lowercase, DB-CON-006).
+ *  On a role that may not read `org.person.email` (narrowed login, v0.11.0) this THROWS
+ *  {@link PersonEmailNotVisibleError} before any read: a null would read as "no such person". */
 export async function findPersonByEmail(
   db: Queryable,
   email: string,
 ): Promise<CentralPerson | null> {
+  if (!(await emailVisible(db))) throw new PersonEmailNotVisibleError();
   const { rows } = await db.query(`${SELECT} where email = $1`, [email.toLowerCase()]);
   const row = rows[0];
   return row ? toPerson(row) : null;
@@ -86,13 +116,14 @@ export async function findPersonByLogin(
   db: Queryable,
   login: string,
 ): Promise<CentralPerson | null> {
-  const { rows } = await db.query(`${SELECT} where login = $1`, [login]);
+  const { rows } = await db.query(`${await personSelect(db)} where login = $1`, [login]);
   const row = rows[0];
   return row ? toPerson(row) : null;
 }
 
 /** Resolve by email, but only an ACTIVE person — used by a console/app sign-in so a
- *  retired identity cannot get in even with a valid estate session. */
+ *  retired identity cannot get in even with a valid estate session. Inherits
+ *  {@link findPersonByEmail}'s throw on a narrowed login (it never returns a silent null). */
 export async function findActivePersonByEmail(
   db: Queryable,
   email: string,
@@ -109,7 +140,9 @@ export async function findPersonByAuthId(
   authUserId: string,
 ): Promise<CentralPerson | null> {
   if (!UUID_RE.test(authUserId)) return null;
-  const { rows } = await db.query(`${SELECT} where auth_user_id = $1`, [authUserId]);
+  const { rows } = await db.query(`${await personSelect(db)} where auth_user_id = $1`, [
+    authUserId,
+  ]);
   const row = rows[0];
   return row ? toPerson(row) : null;
 }
@@ -124,7 +157,10 @@ export async function findPersonsByAuthIds(
   const valid = [...new Set(authUserIds.filter((id) => UUID_RE.test(id)))];
   const out = new Map<string, CentralPerson>();
   if (valid.length === 0) return out;
-  const { rows } = await db.query(`${SELECT} where auth_user_id = any($1::uuid[])`, [valid]);
+  const { rows } = await db.query(
+    `${await personSelect(db)} where auth_user_id = any($1::uuid[])`,
+    [valid],
+  );
   for (const row of rows) {
     const person = toPerson(row);
     if (person.authUserId) out.set(person.authUserId, person);
@@ -133,84 +169,36 @@ export async function findPersonsByAuthIds(
 }
 
 // ---------------------------------------------------------------------------
-// The central-directory PICKER read (EPIC-008-M007 Workstream D — the first list-MANY
-// person read; every read above is resolve-ONE). It backs the "add a person to an app"
-// directory pick in DC + CRM. Deliberately search-first, capped and active-only.
+// Email-free reads (CR-ORG-CONTRACT-005) for a caller that never uses email (access-status).
+// The statement is the same on every role, so these issue NO probe: one query, as before. Their
+// rows equal the email-probing reads' rows with `email: null`.
 // ---------------------------------------------------------------------------
 
-/** Fewer than this many non-space chars → an empty result (never list-all). */
-export const LIST_PERSONS_MIN_QUERY = 2;
-/** Default result cap when the caller does not specify one. */
-export const LIST_PERSONS_DEFAULT_LIMIT = 20;
-/** Hard ceiling on results — an app admin can never page the whole estate from a picker. */
-export const LIST_PERSONS_MAX_LIMIT = 50;
-
-/** A lightweight person summary for the directory picker. Identity ONLY (OD-003) — just
- *  enough to display a candidate (name + email + status) and select them for provisioning;
- *  the app reads full identity by id once picked. */
-export interface PersonSummary {
-  personId: string;
-  fullName: string;
-  email: string | null;
-  status: string;
-}
-
-export interface ListPersonsOptions {
-  /** Required search term, matched case-insensitively as a substring of full name OR email.
-   *  A term shorter than {@link LIST_PERSONS_MIN_QUERY} (after trim) yields an empty result:
-   *  the directory is NEVER dumped in full. This is both the provisioning-filter (search-
-   *  first) and a least-privilege control — a picker cannot enumerate the whole estate
-   *  directory (EPIC-008-M007 §D / Workstream B identity-concentration audit). */
-  query: string;
-  /** Result cap; defaults to {@link LIST_PERSONS_DEFAULT_LIMIT}, clamped to
-   *  [1, {@link LIST_PERSONS_MAX_LIMIT}]. */
-  limit?: number;
-  /** Central person ids ALREADY provisioned in the calling app — excluded so the picker
-   *  only offers people not yet in this app. Each app computes this from its OWN grant/
-   *  membership table (there is no central app-membership concept); the exclusion happens
-   *  in SQL so the cap returns a full page of eligible candidates. Malformed ids are ignored. */
-  excludePersonIds?: readonly string[];
-}
-
-// Escape LIKE metacharacters so a user's raw search term is matched literally.
-function escapeLike(term: string): string {
-  return term.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
-/** Search the central people directory for the app "add a person" picker. Returns at most
- *  `limit` ACTIVE people whose name or email contains the (case-insensitive) search term,
- *  ordered by name, excluding anyone already in the calling app. Returns [] for a too-short
- *  query — search-first, never list-all (EPIC-008-M007 §D). */
-export async function listPersons(
+/** Resolve by canonical id, email-free. A malformed uuid is a clean null (no DB call). */
+export async function findPersonByIdNoEmail(
   db: Queryable,
-  opts: ListPersonsOptions,
-): Promise<PersonSummary[]> {
-  const q = opts.query.trim();
-  if (q.length < LIST_PERSONS_MIN_QUERY) return [];
+  id: string,
+): Promise<CentralPerson | null> {
+  if (!UUID_RE.test(id)) return null;
+  const { rows } = await db.query(`${SELECT_NO_EMAIL} where id = $1`, [id]);
+  const row = rows[0];
+  return row ? toPerson(row) : null;
+}
 
-  const limit = Math.min(
-    Math.max(Math.trunc(opts.limit ?? LIST_PERSONS_DEFAULT_LIMIT), 1),
-    LIST_PERSONS_MAX_LIMIT,
-  );
-  const pattern = `%${escapeLike(q.toLowerCase())}%`;
-  const exclude = [...new Set((opts.excludePersonIds ?? []).filter((id) => UUID_RE.test(id)))];
-
-  const { rows } = await db.query(
-    `select id::text as id, full_name, status, email
-       from org.person
-      where status = 'active'
-        and (lower(full_name) like $1 escape '\\' or lower(email) like $1 escape '\\')
-        and ($2::uuid[] is null or id <> all($2::uuid[]))
-      order by full_name asc, id asc
-      limit $3`,
-    [pattern, exclude.length ? exclude : null, limit],
-  );
-  return rows.map((row) => ({
-    personId: row.id as string,
-    fullName: row.full_name as string,
-    email: (row.email as string | null) ?? null,
-    status: row.status as string,
-  }));
+/** Batch-resolve people by canonical id, email-free. Malformed ids are skipped. */
+export async function findPersonsByIdsNoEmail(
+  db: Queryable,
+  ids: readonly string[],
+): Promise<Map<string, CentralPerson>> {
+  const valid = [...new Set(ids.filter((id) => UUID_RE.test(id)))];
+  const out = new Map<string, CentralPerson>();
+  if (valid.length === 0) return out;
+  const { rows } = await db.query(`${SELECT_NO_EMAIL} where id = any($1::uuid[])`, [valid]);
+  for (const row of rows) {
+    const person = toPerson(row);
+    out.set(person.personId, person);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

@@ -14,6 +14,7 @@
 
 import type { Queryable } from "../queryable";
 import { getStationSessionTable, getStationTable } from "../config";
+import { emailVisible } from "../identity/email-visibility";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,11 +39,18 @@ export async function resolveOpenStationSession(
   now: Date = new Date(),
 ): Promise<OpenStationSession | null> {
   if (!UUID_RE.test(stationSessionId)) return null;
+  // Resolve the table names first: an unconfigured table fails loud before ANY query is issued.
+  const sessionTable = getStationSessionTable();
+  const stationTable = getStationTable();
+  // The email column is named only where this role may read it (CR-ORG-CONTRACT-005). On a
+  // narrowed login the email is null: the caller's email bridge simply finds no grant and falls
+  // back to its authorised actor, as it already does for a person with no email.
+  const emailColumn = (await emailVisible(db)) ? "p.email as email" : "null::text as email";
   const { rows } = await db.query(
     `select ss.person_id::text as person_id, ss.station_id::text as station_id,
-            p.email as email, ss.started_at, ss.ended_at, s.auto_logoff_minutes
-       from ${getStationSessionTable()} ss
-       join ${getStationTable()} s on s.id = ss.station_id
+            ${emailColumn}, ss.started_at, ss.ended_at, s.auto_logoff_minutes
+       from ${sessionTable} ss
+       join ${stationTable} s on s.id = ss.station_id
        join org.person p on p.id = ss.person_id and p.status = 'active'
       where ss.id = $1`,
     [stationSessionId],

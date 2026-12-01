@@ -1,3 +1,3 @@
 # Active milestone
 
-None. Last unit of work: change CR-ORG-CONTRACT-004 (change-04, paged id-limited people read `pagePersonsByIds`, v0.10.0), closed out 2026-11-23 pending PR merge. See SESSION_HANDOVER.md.
+None. Last unit of work: change CR-ORG-CONTRACT-005 (change-05, person reads on a narrowed login, v0.11.0), built 2026-12-01 and pushed for review. See SESSION_HANDOVER.md.
