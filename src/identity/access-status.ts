@@ -33,7 +33,7 @@
 
 import type { Queryable } from "../queryable";
 import { getCredentialStatus, getCredentialStatuses } from "./credential-repo";
-import { findPersonById, findPersonsByIds } from "./person-read";
+import { findPersonByIdNoEmail, findPersonsByIdsNoEmail } from "./person-read";
 
 /** A person's two credentials plus the estate off-switch, in one shape. */
 export interface PersonAccessStatus {
@@ -66,7 +66,8 @@ export async function getPersonAccessStatus(
   db: Queryable,
   personId: string,
 ): Promise<PersonAccessStatus | null> {
-  const person = await findPersonById(db, personId);
+  // Email-free read: this module never uses email, and it keeps the statement count at two.
+  const person = await findPersonByIdNoEmail(db, personId);
   if (!person) return null;
   const { pinSet } = await getCredentialStatus(db, personId);
   return toStatus(person, pinSet);
@@ -82,7 +83,8 @@ export async function getPersonAccessStatuses(
   personIds: readonly string[],
 ): Promise<Map<string, PersonAccessStatus>> {
   const out = new Map<string, PersonAccessStatus>();
-  const persons = await findPersonsByIds(db, personIds);
+  // Email-free read (no probe): one query for people, one for credentials, always.
+  const persons = await findPersonsByIdsNoEmail(db, personIds);
   if (persons.size === 0) return out;
   const credentials = await getCredentialStatuses(db, [...persons.keys()]);
   for (const [id, person] of persons) {

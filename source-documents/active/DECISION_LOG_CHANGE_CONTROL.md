@@ -1,5 +1,15 @@
 # Decision log — change control (bananaworld-org-contract)
 
+## CHANGE/DECISION — CR-ORG-CONTRACT-005 (2026-12-01)
+
+- **Asked:** person reads stop asking for email on a narrowed login (XSYS-CONTRACT-002; companion of CR-ORGADMIN-014, which narrows who may read `org.person.email`). Required: `find*` reads return `email: null` when the role lacks the column privilege; by-email reads throw `PersonEmailNotVisibleError` (never a silent null); `listPersons` on a narrowed role searches by name only; `pagePersonsByIds` unchanged; contract tests against a real narrowed role.
+- **Decided at the plan gate:** owner approved 2026-12-01 ("approve CR-ORG-CONTRACT-005", including tagging `v0.11.0` on the merged commit after merge). Plan APPROVED — ship on-green. Owner ruling carried from CR-ORGADMIN-014: the Packhouse picker is names only. This release ships first; CR-ORGADMIN-014's migration goes to production only after v0.11.0 and the Packhouse and DC pins are live. Version 0.11.0, additive, no SQL.
+- **Layout:** n/a (not UI-bearing). **Ship mode:** on-green.
+- **Clarify questions/answers:** none recorded in the owner responses.
+- **Build choices (not owner decisions):** the probe is fail-safe to today's statement and is asked per call; `resolveOpenStationSession` returns `email: null` on a narrowed role (the plan missed it; the approved rule applied); `access-status` uses two new email-free subpath reads, `findPersonByIdNoEmail` and `findPersonsByIdsNoEmail`, to keep its two-query contract (the plan missed that test); the picker moved to `person-picker.ts` to keep `person-read.ts` under the file-size limit, with the subpath surface unchanged.
+- **Not in scope:** any `org.*` schema change; any consumer pin bump; the Packhouse picker screen (XSYS-PH-005); actually hiding emails (CR-ORGADMIN-014).
+- **Debt:** `ORG_CONTRACT_VERSION` constant drift; `findPersonByLogin` on a narrowed role (runs/change-05/technical-debt.md).
+
 ## CHANGE/DECISION — CR-ORG-CONTRACT-004 (2026-11-23)
 
 - **Asked:** a paged, id-limited people read for the packhouse People list at estate scale (needed by CR-BANANAWORLD-PH-005; spec from that plan §3). `pagePersonsByIds` returns one page of only the ids the caller names, with total, name search and a focus page.

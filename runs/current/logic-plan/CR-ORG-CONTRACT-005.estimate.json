@@ -1,0 +1,16 @@
+{
+  "files": 4,
+  "lines": 90,
+  "steps": 2,
+  "uiBearing": false,
+  "epicRecommended": false,
+  "epicReason": "",
+  "seams": [
+    "Org Admin owns who may read staff email; this package only checks it",
+    "org-contract owns the person reads; DC, PH, CRM, RMS, Org Admin, MV read them",
+    "Email lookup on a hidden-email login now stops loudly; DC must check its logins first",
+    "PH picker gets names only on a hidden-email login; its screen change is PH's own job",
+    "org-contract publishes v0.11.0 on the merged commit; PH and DC re-pin themselves"
+  ],
+  "migrationExpected": false
+}

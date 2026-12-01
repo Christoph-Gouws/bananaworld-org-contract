@@ -8,7 +8,9 @@ lived in org-admin, Bananaworld-DC, Bananaworld-CRM and Bananaworld-RMS.
 ## What it carries
 
 - **Identity resolution** — `resolveIdentity` (FROZEN, API-IDENT-001) + the low-level
-  `org.person` reads.
+  `org.person` reads. On a narrowed login (no `org.person.email` privilege) the reads return
+  `email: null`, the picker searches by name only, and the by-email reads throw
+  `PersonEmailNotVisibleError` (v0.11.0, see below).
 - **Paged people read** (v0.10.0) — `pagePersonsByIds`: one page of the CALLER's own ids
   (`{rows,total,offset}`, name order, literal search, max 200 a page). It returns only ids the
   caller named, so it cannot enumerate the estate directory.
@@ -82,6 +84,45 @@ per-token record and the drain endpoint stay with the host.
 - Refusal codes: `capture_expired`, `capture_token_revoked`, `capture_signature_invalid`,
   `device_not_registered`, and `drain_session_confined` for the host to return on every other
   endpoint.
+
+## Narrowed logins and email (v0.11.0) — behaviour change
+
+Release notes for CR-ORG-CONTRACT-005 (companion of CR-ORGADMIN-014, which narrows who may read
+`org.person.email`). **Postgres checks column privileges when it parses a statement**, so a SELECT
+that names `email` fails outright for a role without that privilege. From v0.11.0 every person
+read first asks the database, on its own connection, whether the current role may read email
+(`has_column_privilege(current_user, 'org.person', 'email', 'SELECT')`, asked fresh on every call,
+never cached across pooled transactions), then runs the statement that role can run.
+
+- **Role may read email (every role that exists today):** nothing changes. The same statement runs
+  and returns the same rows. The only difference is one extra catalog-only round trip per call.
+- **Role may NOT read email (a narrowed login):**
+  - `findPersonById`, `findPersonsByIds`, `findPersonByAuthId`, `findPersonsByAuthIds` return the
+    same person with `email: null`.
+  - `findPersonByLogin` still fails with Postgres `42501`, unchanged: `login` is withheld as well,
+    and it has no caller in any consumer.
+  - `findPersonByEmail` and `findActivePersonByEmail` **throw `PersonEmailNotVisibleError`**
+    before any read. They never return a silent `null`, which would read as "no such person".
+    The message never echoes the looked-up address.
+  - `listPersons` searches by **name only** and returns `email: null`. It never throws for this
+    reason. A query that matches only an email address returns `[]`.
+  - `pagePersonsByIds` is unchanged (it never read email).
+  - `resolveOpenStationSession` returns `email: null` (the caller's email bridge finds no grant
+    and falls back to its authorised actor, as it does for a person with no email).
+- **New export:** `PersonEmailNotVisibleError` (root barrel and `./person-read`).
+- **New subpath exports (additive, on `./person-read`):** `findPersonByIdNoEmail` and
+  `findPersonsByIdsNoEmail`, email-free reads with no probe (one query each). `access-status` uses
+  them, so its statement count is unchanged.
+- **No consumer pin moves in this release.** Packhouse (XSYS-PH-005) and DC (XSYS-DC-014) re-pin
+  against the **merged** main sha, never a branch sha.
+- **Deploy order (CR-ORGADMIN-014):** this release ships first. CR-ORGADMIN-014's column
+  narrowing is applied to production only after v0.11.0 and the Packhouse and DC pin bumps are
+  live. Until then every role still holds table-level SELECT, so every caller sees today's rows.
+- **Pool caveat:** if a caller passes a `Pool`, the probe and the read may run on two pooled
+  connections. That is harmless when every pooled connection logs in as the same role, which is
+  how every consumer is set up today. A caller that uses session-level `SET ROLE` on pooled
+  connections must pass one client.
+- **No `org.*` change.** The narrowing migration is owner-applied in CR-ORGADMIN-014.
 
 ## Freeze discipline
 
