@@ -124,6 +124,11 @@ never cached across pooled transactions), then runs the statement that role can 
   connections must pass one client.
 - **No `org.*` change.** The narrowing migration is owner-applied in CR-ORGADMIN-014.
 
+## Release 0.11.1 — internal tidy-up
+
+0.11.1 — internal tidy-up, no behaviour or export change; no consumer needs to re-pin (CR-ORG-CONTRACT-003).
+The one id-list rule (valid, de-duplicated person ids) is now written once, as an internal helper.
+
 ## Freeze discipline
 
 API-IDENT-001 / API-MASTER-001 remain frozen (AG-ADR-010). From M005 the discipline lives
