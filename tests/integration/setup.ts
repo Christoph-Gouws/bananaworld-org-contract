@@ -92,6 +92,8 @@ export async function resetOrgSchema(db: Client): Promise<void> {
     -- against a table shape that exists nowhere. Kept aligned to org-admin migrations
     -- ...0630000008 (table) + ...0630000011 (writer) + ...0717000001 (the live action
     -- CHECK). If org-admin re-cuts either, re-cut THIS in the same change.
+    -- login_email_change (CR-ORG-CONTRACT-006) is the target superset that CR-ORGADMIN-023
+    -- applies live; it must equal AUDIT_ACTIONS (see audit-actions-standin.test.ts).
     create table org.audit_log (
       id uuid primary key default gen_random_uuid(),
       actor_person_id uuid not null,
@@ -104,7 +106,8 @@ export async function resetOrgSchema(db: Client): Promise<void> {
         'audit_log_read', 'audit_log_export',
         'master_read',
         'login_issue', 'login_link_issue', 'login_reconcile',
-        'session_revoke', 'invite_send'
+        'session_revoke', 'invite_send',
+        'login_email_change'
       )),
       entity text not null check (length(trim(entity)) > 0),
       entity_id uuid,

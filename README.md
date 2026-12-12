@@ -129,6 +129,21 @@ never cached across pooled transactions), then runs the statement that role can 
 0.11.1 — internal tidy-up, no behaviour or export change; no consumer needs to re-pin (CR-ORG-CONTRACT-003).
 The one id-list rule (valid, de-duplicated person ids) is now written once, as an internal helper.
 
+## Release 0.12.0 — one new history word
+
+0.12.0 adds one word to the estate history standard: `login_email_change` (CR-ORG-CONTRACT-006,
+for XSYS-CONTRACT-003). It is appended LAST to `AUDIT_ACTIONS`, so the 19 existing words keep
+their spelling, order and positions. Reader-facing label: **"Sign-in email changed"** (carried in
+the JSDoc in `src/audit/standard.ts`; the package has no label map).
+
+- **Who emits it:** Org Admin only, the estate's sole login minter. Nothing records this word
+  until CR-ORGADMIN-023 ships; no screen or behaviour changes in any app from this release alone.
+- **The live CHECK:** `org.audit_log.action` is recreated with this word by Org Admin's migration
+  in CR-ORGADMIN-023 (owner-applied). This package only describes the target, in its stand-in.
+- **Consumers:** no re-pin is needed unless you emit the word or exhaustively label every action.
+  Org Admin re-pins in CR-ORGADMIN-023, against the MERGED v0.12.0 sha, not a branch sha.
+- Additive only: no export name changed, no default changed, `ORG_CONTRACT_VERSION` untouched.
+
 ## Freeze discipline
 
 API-IDENT-001 / API-MASTER-001 remain frozen (AG-ADR-010). From M005 the discipline lives

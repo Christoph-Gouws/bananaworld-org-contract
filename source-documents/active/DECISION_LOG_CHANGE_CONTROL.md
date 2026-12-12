@@ -1,5 +1,14 @@
 # Decision log — change control (bananaworld-org-contract)
 
+## CHANGE/DECISION — CR-ORG-CONTRACT-006 (2026-12-12)
+
+- **Asked:** add the history word `login_email_change` to the estate audit standard (label for consumers: "Sign-in email changed") so Org Admin's CR-ORGADMIN-023 can record a sign-in email change. Prerequisite for CR-ORGADMIN-023 (XSYS-CONTRACT-003); its integration test needs the live `org.audit_log` CHECK to equal the package's `AUDIT_ACTIONS`. Release the next minor.
+- **Decided at the plan gate:** owner approved the plan ("plan APPROVED — ship on-green"). Word appended LAST to `AUDIT_ACTIONS` (20 words); label carried in the JSDoc and README, not a new export; stand-in CHECK updated to match; release 0.12.0. The `v0.12.0` tag goes on the MERGED main commit, owner's call, after merge.
+- **Layout:** n/a (not UI-bearing). **Ship mode:** on-green.
+- **Clarify questions/answers:** none recorded in the owner responses.
+- **Not in scope:** the change-email feature and screen; the Org Admin label and live CHECK migration (CR-ORGADMIN-023); any consumer pin bump; any `org.*` schema change; `ORG_CONTRACT_VERSION`.
+- **Debt:** `ORG_CONTRACT_VERSION` still `"0.4.2"` (runs/change-06/technical-debt.md).
+
 ## CHANGE/DECISION — CR-ORG-CONTRACT-003 (2026-12-12)
 
 - **Asked:** monthly clean-up review (CLEANUP-ORG-CONTRACT-2026-11). Pick the single most valuable clean-up in this package from the scan and plan it. The scan found no duplicated helper or hotspot; the plan chose by hand.

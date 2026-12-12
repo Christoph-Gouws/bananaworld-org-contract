@@ -85,6 +85,13 @@ export const AUDIT_ACTIONS = [
    *  events with different exposure. Payload carries purpose + the provider message id —
    *  never the link. M004. */
   "invite_send",
+  /** A person's SIGN-IN EMAIL (their estate login identity) was changed by an admin.
+   *  Reader-facing label: "Sign-in email changed" (consumers' audit viewers use this wording).
+   *  Emitted by Org Admin only, the estate's sole login minter (user-management strategy
+   *  Rule 2), from CR-ORGADMIN-023 (XSYS-CONTRACT-003). Named in the login_* family: an admin
+   *  acting on someone's login, NOT `login` (a person signing in themselves). No payload rule
+   *  is set here; what `before`/`after` carry is that change's design. CR-ORG-CONTRACT-006. */
+  "login_email_change",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

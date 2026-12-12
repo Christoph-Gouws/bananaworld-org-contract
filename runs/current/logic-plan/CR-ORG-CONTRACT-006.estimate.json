@@ -1,0 +1,19 @@
+{
+  "files": 6,
+  "lines": 70,
+  "steps": 2,
+  "uiBearing": false,
+  "epicRecommended": false,
+  "epicReason": "",
+  "seams": [
+    "Org-contract owns the history word list; Org Admin reads it (re-pins in CR-ORGADMIN-023)",
+    "Org Admin owns the live history check and its migration; this package only describes it",
+    "Org Admin owns the viewer label 'Sign-in email changed'; package documents the wording",
+    "Org-contract publishes v0.12.0 (tag the merged sha); Org Admin re-pins in its own change"
+  ],
+  "migrationExpected": false,
+  "priority": "next",
+  "priorityReason": "the staff-admin change-sign-in-email job cannot be finished until this is released",
+  "needBy": null,
+  "fixesShipped": null
+}

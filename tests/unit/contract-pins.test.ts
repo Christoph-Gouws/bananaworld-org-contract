@@ -73,9 +73,34 @@ describe("estate audit standard pin (AG-ADR-003)", () => {
       "auto_logoff",
       "pin_failure",
       "master_read",
+      "login_email_change",
     ]) {
       expect(AUDIT_ACTIONS).toContain(action);
     }
+  });
+  it("the action set is pinned exactly (a silent add or drop fails here)", () => {
+    expect([...AUDIT_ACTIONS]).toEqual([
+      "create",
+      "update",
+      "deactivate",
+      "pin_issue",
+      "pin_reset",
+      "role_assign",
+      "role_revoke",
+      "login",
+      "logout",
+      "auto_logoff",
+      "pin_failure",
+      "audit_log_read",
+      "audit_log_export",
+      "master_read",
+      "login_issue",
+      "login_link_issue",
+      "login_reconcile",
+      "session_revoke",
+      "invite_send",
+      "login_email_change",
+    ]);
   });
   it("the PIN hash is redacted and the system actor is the nil uuid", () => {
     expect(AUDIT_REDACTED_COLUMNS.credential).toEqual(["pin_hash"]);
