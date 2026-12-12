@@ -10,7 +10,7 @@
 
 import type { Queryable } from "../queryable";
 import { emailVisible } from "./email-visibility";
-import { escapeLike, UUID_RE } from "./person-shared";
+import { escapeLike, validUuids } from "./person-shared";
 
 /** Fewer than this many non-space chars → an empty result (never list-all). */
 export const LIST_PERSONS_MIN_QUERY = 2;
@@ -84,7 +84,7 @@ export async function listPersons(
     LIST_PERSONS_MAX_LIMIT,
   );
   const pattern = `%${escapeLike(q.toLowerCase())}%`;
-  const exclude = [...new Set((opts.excludePersonIds ?? []).filter((id) => UUID_RE.test(id)))];
+  const exclude = validUuids(opts.excludePersonIds ?? []);
 
   const sql = (await emailVisible(db)) ? LIST_PERSONS_SQL : LIST_PERSONS_NAME_ONLY_SQL;
   const { rows } = await db.query(sql, [pattern, exclude.length ? exclude : null, limit]);

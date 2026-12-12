@@ -19,7 +19,7 @@
 import type { Queryable } from "../queryable";
 import { PAGE_PERSONS_SQL } from "./page-persons-sql";
 import { emailVisible, PersonEmailNotVisibleError } from "./email-visibility";
-import { escapeLike, UUID_RE } from "./person-shared";
+import { escapeLike, UUID_RE, validUuids } from "./person-shared";
 
 export { PersonEmailNotVisibleError } from "./email-visibility";
 // The directory picker lives in person-picker.ts; re-exported here so this subpath is unchanged.
@@ -72,12 +72,42 @@ function toPerson(row: Record<string, unknown>): CentralPerson {
   };
 }
 
-/** Resolve by canonical id. A malformed uuid is a clean null (never a DB error). */
-export async function findPersonById(db: Queryable, id: string): Promise<CentralPerson | null> {
+/** One person by canonical id, read with the statement `select` returns. A malformed uuid is a
+ *  clean null with NO database call: `select` is not asked, so no email probe either. */
+async function readPersonById(
+  db: Queryable,
+  id: string,
+  select: () => Promise<string> | string,
+): Promise<CentralPerson | null> {
   if (!UUID_RE.test(id)) return null;
-  const { rows } = await db.query(`${await personSelect(db)} where id = $1`, [id]);
+  const sql = await select();
+  const { rows } = await db.query(`${sql} where id = $1`, [id]);
   const row = rows[0];
   return row ? toPerson(row) : null;
+}
+
+/** Many people by canonical id, read with the statement `select` returns, in ONE query. Malformed
+ *  ids are skipped; an empty id list makes no database call (`select` is not asked either). */
+async function readPersonsByIds(
+  db: Queryable,
+  ids: readonly string[],
+  select: () => Promise<string> | string,
+): Promise<Map<string, CentralPerson>> {
+  const valid = validUuids(ids);
+  const out = new Map<string, CentralPerson>();
+  if (valid.length === 0) return out;
+  const sql = await select();
+  const { rows } = await db.query(`${sql} where id = any($1::uuid[])`, [valid]);
+  for (const row of rows) {
+    const person = toPerson(row);
+    out.set(person.personId, person);
+  }
+  return out;
+}
+
+/** Resolve by canonical id. A malformed uuid is a clean null (never a DB error). */
+export async function findPersonById(db: Queryable, id: string): Promise<CentralPerson | null> {
+  return readPersonById(db, id, () => personSelect(db));
 }
 
 /** Batch-resolve people by canonical id — one query, so a caller rendering a LIST of people
@@ -87,15 +117,7 @@ export async function findPersonsByIds(
   db: Queryable,
   ids: readonly string[],
 ): Promise<Map<string, CentralPerson>> {
-  const valid = [...new Set(ids.filter((id) => UUID_RE.test(id)))];
-  const out = new Map<string, CentralPerson>();
-  if (valid.length === 0) return out;
-  const { rows } = await db.query(`${await personSelect(db)} where id = any($1::uuid[])`, [valid]);
-  for (const row of rows) {
-    const person = toPerson(row);
-    out.set(person.personId, person);
-  }
-  return out;
+  return readPersonsByIds(db, ids, () => personSelect(db));
 }
 
 /** Resolve by email login (case-folded — emails are stored lowercase, DB-CON-006).
@@ -154,7 +176,7 @@ export async function findPersonsByAuthIds(
   db: Queryable,
   authUserIds: readonly string[],
 ): Promise<Map<string, CentralPerson>> {
-  const valid = [...new Set(authUserIds.filter((id) => UUID_RE.test(id)))];
+  const valid = validUuids(authUserIds);
   const out = new Map<string, CentralPerson>();
   if (valid.length === 0) return out;
   const { rows } = await db.query(
@@ -179,10 +201,7 @@ export async function findPersonByIdNoEmail(
   db: Queryable,
   id: string,
 ): Promise<CentralPerson | null> {
-  if (!UUID_RE.test(id)) return null;
-  const { rows } = await db.query(`${SELECT_NO_EMAIL} where id = $1`, [id]);
-  const row = rows[0];
-  return row ? toPerson(row) : null;
+  return readPersonById(db, id, () => SELECT_NO_EMAIL);
 }
 
 /** Batch-resolve people by canonical id, email-free. Malformed ids are skipped. */
@@ -190,15 +209,7 @@ export async function findPersonsByIdsNoEmail(
   db: Queryable,
   ids: readonly string[],
 ): Promise<Map<string, CentralPerson>> {
-  const valid = [...new Set(ids.filter((id) => UUID_RE.test(id)))];
-  const out = new Map<string, CentralPerson>();
-  if (valid.length === 0) return out;
-  const { rows } = await db.query(`${SELECT_NO_EMAIL} where id = any($1::uuid[])`, [valid]);
-  for (const row of rows) {
-    const person = toPerson(row);
-    out.set(person.personId, person);
-  }
-  return out;
+  return readPersonsByIds(db, ids, () => SELECT_NO_EMAIL);
 }
 
 // ---------------------------------------------------------------------------
@@ -248,7 +259,7 @@ export async function pagePersonsByIds(
   db: Queryable,
   opts: PagePersonsOptions,
 ): Promise<PersonPage> {
-  const ids = [...new Set(opts.ids.filter((id) => UUID_RE.test(id)))];
+  const ids = validUuids(opts.ids);
   if (ids.length === 0) return { rows: [], total: 0, offset: 0 };
 
   const rawLimit = Math.trunc(opts.limit);

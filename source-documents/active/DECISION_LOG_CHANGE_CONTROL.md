@@ -1,5 +1,15 @@
 # Decision log — change control (bananaworld-org-contract)
 
+## CHANGE/DECISION — CR-ORG-CONTRACT-003 (2026-12-12)
+
+- **Asked:** monthly clean-up review (CLEANUP-ORG-CONTRACT-2026-11). Pick the single most valuable clean-up in this package from the scan and plan it. The scan found no duplicated helper or hotspot; the plan chose by hand.
+- **Decided at the plan gate:** owner approved the plan ("plan APPROVED — ship on-green"). Chosen tidy-up: the one "valid, de-duplicated person-id list" rule, written once as `validUuids` and used by every people read; the twin by-id reads merged privately. Behaviour-preserving; no export, SQL or `org.*` change. Version 0.11.1 (patch), `ORG_CONTRACT_VERSION` left at `"0.4.2"`.
+- **Options put to the owner (brief):** (1) the id-list rule (recommended, chosen); (2) the `listPersons` vs paged-read handling of a garbled page size (not chosen); (3) the `ORG_CONTRACT_VERSION` drift (not chosen, not additive). Separately, the four lookups that do not skip malformed ids (station list, company/farm/truck/site names, PIN status) are left alone as recommended, pending a separate change.
+- **Layout:** n/a (not UI-bearing). **Ship mode:** on-green.
+- **Clarify questions/answers:** none recorded in the owner responses.
+- **Not in scope:** any `org.*` schema change; any consumer pin bump; the version-number fix; any change an app can see.
+- **Debt:** `ORG_CONTRACT_VERSION` drift; `listPersons` NaN limit; the four non-conforming lookups (runs/change-03/technical-debt.md).
+
 ## CHANGE/DECISION — CR-ORG-CONTRACT-005 (2026-12-01)
 
 - **Asked:** person reads stop asking for email on a narrowed login (XSYS-CONTRACT-002; companion of CR-ORGADMIN-014, which narrows who may read `org.person.email`). Required: `find*` reads return `email: null` when the role lacks the column privilege; by-email reads throw `PersonEmailNotVisibleError` (never a silent null); `listPersons` on a narrowed role searches by name only; `pagePersonsByIds` unchanged; contract tests against a real narrowed role.

@@ -15,8 +15,7 @@
 import type { Queryable } from "../queryable";
 import { getStationSessionTable, getStationTable } from "../config";
 import { emailVisible } from "../identity/email-visibility";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { UUID_RE } from "../identity/person-shared";
 
 /** The central context an open station session attributes: WHO (the person) + WHERE (the
  *  session's station — sessions follow the station's owner, pattern §6). `email` is the

@@ -1,0 +1,5 @@
+# Technical debt — CR-ORG-CONTRACT-003 (change-03)
+
+1. **`ORG_CONTRACT_VERSION` is `"0.4.2"`** (`src/index.ts:28`) while `package.json` is 0.11.1. Carried from runs/change-01..05. Changing an exported constant's value is not additive; needs its own owner-approved change with a consumer check.
+2. **`listPersons` with a `NaN` limit throws** (`Math.max(NaN, 1)` stays `NaN`, Postgres rejects it with `22P02`), while `pagePersonsByIds` maps `NaN` to 1 (`person-read.ts`, `person-picker.ts`). A live disagreement, but only for garbage input. Fixing it changes a throw into a result, so it is a behaviour change for its own change.
+3. **Four lookups do not skip malformed ids** and so disagree with the person-read rule: `credential-repo.ts` `getCredentialStatuses` / `getCredentialStatus`, `stations/directory.ts` `findEstateStations`, `masters/overlay.ts` batch reads. One bad id makes the whole answer empty or "unavailable". Owner decision (b) in the approved plan: left alone, since aligning them changes what apps see. Recommended as a separate change.
