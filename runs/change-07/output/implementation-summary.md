@@ -16,7 +16,7 @@ Nothing had moved since the plan.
 
 | | Result |
 |---|---|
-| Audit | Before: 21 findings (4 critical, 5 high, 11 moderate, 1 low), matching 21 open Dependabot alerts. After: `pnpm audit` reports none. No exceptions. GitHub closes the alerts after merge. |
+| Audit | Before: 21 findings (4 critical, 5 high, 11 moderate, 1 low), and 21 open Dependabot alerts (GitHub grades them 5 critical, 3 high). Critical and high alerts, with the version now locked: vitest (fixed in 3.2.6, now 4.1.12), tinypool (fixed in 2.1.2, no longer installed), vite (fixed in 6.4.6, now 7.3.8), postcss (fixed in 8.5.18, now 8.5.35), source-map-js (fixed in 1.2.2, now 1.3.0). After: `pnpm audit` reports none. No exceptions. GitHub closes the alerts after merge. |
 | Tests | Unit 153 → 155, integration 85 → 85, none skipped. All 153 earlier unit test names are still listed. Integration names were not compared (the baseline listing came out empty without a database); those test files are unchanged. |
 | Published output | `pnpm pack`: the same 33 files; only `package.json` has a different hash (`devDependencies`, `pnpm`). |
 | End-to-end, build, lint | Not applicable: this package has none. Not run. |
