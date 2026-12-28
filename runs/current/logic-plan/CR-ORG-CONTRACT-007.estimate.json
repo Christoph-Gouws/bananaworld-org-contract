@@ -1,0 +1,18 @@
+{
+  "files": 4,
+  "lines": 20,
+  "steps": 2,
+  "uiBearing": false,
+  "epicRecommended": false,
+  "epicReason": "",
+  "seams": [
+    "Org-contract owns the shared package; all five apps read it. What they receive does not change",
+    "No app has to move to a new copy because of this change"
+  ],
+  "migrationExpected": false,
+  "priority": "next",
+  "priorityReason": "serious security warnings in our testing tools; the live apps are not exposed, and you planned it for January",
+  "needBy": null,
+  "fixesShipped": null,
+  "prerequisites": []
+}
