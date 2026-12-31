@@ -1,0 +1,20 @@
+{
+  "files": 6,
+  "lines": 45,
+  "steps": 2,
+  "uiBearing": false,
+  "epicRecommended": false,
+  "epicReason": "",
+  "seams": [
+    "Company address: Org Admin writes it; every other app only reads",
+    "Shared company details: this package adds the address; no app changes until it moves version",
+    "DC delivery note (CR-DC-401): waits for this, then moves the DC to the new version",
+    "Org Admin's own check must learn the new field when Org Admin later moves version"
+  ],
+  "migrationExpected": false,
+  "priority": "next",
+  "priorityReason": "the delivery note cannot print the company's address until this is released",
+  "needBy": null,
+  "fixesShipped": null,
+  "prerequisites": []
+}

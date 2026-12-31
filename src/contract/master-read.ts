@@ -58,9 +58,11 @@ const MASTERS: Record<MasterName, MasterConfig> = {
     // frozen surface (org-admin migration #21 extends the boundary view in lockstep). The
     // v0.2.0 release note claimed this select change but shipped without it — the org-admin
     // stub/central parity gate caught the divergence; fixed here.
+    // `registered_address` exists only where org-admin migration 20261231000001 is applied; without
+    // it the whole company read fails. It is nullable and may hold several lines.
     select:
       "t.id::text as id, t.name, t.slug, t.status, t.functional_currency, " +
-      "t.default_language, t.registration_no, t.tax_no",
+      "t.default_language, t.registration_no, t.tax_no, t.registered_address",
     from: "org.v_master_legal_entity t",
     // `id` (v0.4.1) is the uniform by-own-id filter — an indexed single-row read for a
     // consumer's detail view (DC's read-only central-master form, EPIC-008-M007 §E). The

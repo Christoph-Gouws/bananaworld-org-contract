@@ -151,8 +151,9 @@ describe("CR-ORG-CONTRACT-006 item 2 — the consumer label travels with the wor
 });
 
 describe("CR-ORG-CONTRACT-006 item 4 — the next minor release, additive only", () => {
-  it("T9 package.json version is 0.12.0 (the next minor after 0.11.1)", () => {
-    expect(readPackage().version).toBe("0.12.0");
+  it("T9 package.json version is at least 0.12.0 (the next minor after 0.11.1)", () => {
+    const [major, minor] = readPackage().version.split(".").map(Number);
+    expect(major! > 0 || minor! >= 12).toBe(true);
   });
 
   it("T10 the package export map is unchanged (no subpath added or removed)", () => {
