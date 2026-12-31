@@ -39,6 +39,7 @@ export const STUB_MASTERS: Record<MasterName, readonly MasterRow[]> = {
       default_language: "en",
       registration_no: null,
       tax_no: null,
+      registered_address: "1 Stub Market Road\nStub Town\n0001",
     },
     {
       id: LE_FARM,
@@ -49,6 +50,7 @@ export const STUB_MASTERS: Record<MasterName, readonly MasterRow[]> = {
       default_language: null,
       registration_no: null,
       tax_no: null,
+      registered_address: "Stub Farm Road, Stubville",
     },
     {
       id: LE_TRANSPORT,
@@ -59,6 +61,7 @@ export const STUB_MASTERS: Record<MasterName, readonly MasterRow[]> = {
       default_language: null,
       registration_no: null,
       tax_no: null,
+      registered_address: null,
     },
   ],
   // ('farm' left the entity-role value set at EPIC-008-M006 — a farm is a SITE; the

@@ -144,6 +144,21 @@ the JSDoc in `src/audit/standard.ts`; the package has no label map).
   Org Admin re-pins in CR-ORGADMIN-023, against the MERGED v0.12.0 sha, not a branch sha.
 - Additive only: no export name changed, no default changed, `ORG_CONTRACT_VERSION` untouched.
 
+## Release 0.13.0 — the company's registered address
+
+`readMaster` for `legal_entity` now also returns `registered_address` (XSYS-CONTRACT-004): nullable
+text that may be several lines. Print it with its line breaks. No filter key is added.
+
+- 🔴 **Do not move to this version against a database without Org Admin migration
+  `20261231000001`.** Every company read would fail, not just the address. This covers production,
+  staging, local and CI databases, including hand-built stand-ins of
+  `org.v_master_legal_entity`, which must gain the column when their app re-pins.
+- **Org Admin's parity helper**, `tests/integration/_helpers/masters.ts`, must gain
+  `registered_address` in the **same commit** that later moves its pin.
+- **No consumer pin moves in this release.** Only apps that need the address have to move. Pin the
+  **merged** sha on main, never a branch sha.
+- Additive only: no field removed, no default changed, no export changed.
+
 ## Freeze discipline
 
 API-IDENT-001 / API-MASTER-001 remain frozen (AG-ADR-010). From M005 the discipline lives
